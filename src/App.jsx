@@ -18,7 +18,8 @@ import {
   X,
   UserCheck,
   UserX,
-  ShoppingBag
+  ShoppingBag,
+  Menu
 } from "lucide-react";
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [tab, setTab] = useState("inventario"); // inventario | entrega | ingreso | historial | empleados
+  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
   const [toast, setToast] = useState("");
 
   // Filtros Inventario
@@ -84,10 +86,31 @@ export default function App() {
     setTimeout(() => setToast(""), 3500);
   };
 
+  const cambiarTab = (nuevoTab) => {
+    setTab(nuevoTab);
+    setMenuMovilAbierto(false);
+  };
+
   // KPIs y listas dinámicas
   const alertasCount = useMemo(
     () => data.inventario.filter((i) => i.estado_stock !== "OK").length,
     [data.inventario]
+  );
+
+  const navItems = useMemo(
+    () => [
+      { id: "inventario", label: "Stock y Alertas", icon: Package, badge: alertasCount },
+      {
+        id: "entrega",
+        label: "Registrar Entrega",
+        icon: ArrowUpRight,
+        badge: carritoEntrega.reduce((acc, c) => acc + c.cantidad, 0)
+      },
+      { id: "ingreso", label: "Ingresar Stock", icon: ArrowDownLeft },
+      { id: "historial", label: "Historial", icon: History },
+      { id: "empleados", label: "Trabajadores", icon: Users }
+    ],
+    [alertasCount, carritoEntrega]
   );
 
   const categorias = useMemo(
@@ -407,60 +430,106 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#18181B] flex flex-col">
       {/* Navbar Corporativo */}
-      <header className="bg-[#18181B] text-[#F8FAFC] border-b border-[#18181B]">
+      <header className="bg-[#18181B] text-[#F8FAFC] border-b border-[#18181B] sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#064E3B] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-[#064E3B] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5 text-[#F8FAFC]" />
             </div>
             <div>
-              <h1 className="font-bold text-lg tracking-tight leading-none">EPPControl</h1>
-              <span className="text-[11px] text-[#F8FAFC]/70 font-medium">
+              <h1 className="font-bold text-base sm:text-lg tracking-tight leading-none">
+                EPPControl
+              </h1>
+              <span className="text-[10px] sm:text-[11px] text-[#F8FAFC]/70 font-medium block mt-0.5">
                 Gestión de Indumentaria y Stock
               </span>
             </div>
           </div>
 
-          <button
-            onClick={cargarDatos}
-            disabled={loading}
-            className="flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-md border border-[#F8FAFC]/20 hover:bg-[#F8FAFC]/10 transition cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Sincronizar
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={cargarDatos}
+              disabled={loading}
+              title="Sincronizar datos"
+              className="flex items-center gap-2 text-xs font-semibold px-2.5 sm:px-3 py-2 rounded-md border border-[#F8FAFC]/20 hover:bg-[#F8FAFC]/10 transition cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Sincronizar</span>
+            </button>
+
+            {/* Botón Hamburguesa (SOLO MÓVIL: md:hidden) */}
+            <button
+              type="button"
+              onClick={() => setMenuMovilAbierto(!menuMovilAbierto)}
+              aria-label="Abrir menú de navegación"
+              className="md:hidden relative p-2 rounded-md border border-[#F8FAFC]/20 hover:bg-[#F8FAFC]/10 transition cursor-pointer"
+            >
+              {menuMovilAbierto ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {!menuMovilAbierto && alertasCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-600 ring-2 ring-[#18181B]" />
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* Menú Desplegable Móvil (SOLO MÓVIL: md:hidden) */}
+        {menuMovilAbierto && (
+          <nav className="md:hidden bg-[#18181B] border-t border-[#F8FAFC]/15 px-4 py-3 space-y-1.5 shadow-xl">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => cambiarTab(item.id)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-md text-xs font-semibold transition cursor-pointer ${
+                    active
+                      ? "bg-[#064E3B] text-[#F8FAFC]"
+                      : "text-[#F8FAFC]/85 hover:bg-[#F8FAFC]/10"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4" />
+                    {item.label}
+                  </span>
+                  {item.badge > 0 && (
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-bold rounded ${
+                        active
+                          ? "bg-[#F8FAFC] text-[#18181B]"
+                          : item.id === "inventario"
+                          ? "bg-red-700 text-[#F8FAFC]"
+                          : "bg-[#064E3B] text-[#F8FAFC]"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#18181B] text-[#F8FAFC] px-4 py-3 rounded-lg shadow-lg border-l-4 border-[#064E3B] flex items-center gap-2 text-xs font-semibold">
-          <CheckCircle2 className="w-4 h-4 text-[#064E3B]" />
-          {toast}
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 bg-[#18181B] text-[#F8FAFC] px-4 py-3 rounded-lg shadow-lg border-l-4 border-[#064E3B] flex items-center gap-2 text-xs font-semibold">
+          <CheckCircle2 className="w-4 h-4 text-[#064E3B] shrink-0" />
+          <span>{toast}</span>
         </div>
       )}
 
-      {/* Navegación por pestañas */}
-      <div className="bg-[#F8FAFC] border-b border-[#18181B]/15 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto py-2">
-          {[
-            { id: "inventario", label: "Stock y Alertas", icon: Package, badge: alertasCount },
-            {
-              id: "entrega",
-              label: "Registrar Entrega",
-              icon: ArrowUpRight,
-              badge: carritoEntrega.reduce((acc, c) => acc + c.cantidad, 0)
-            },
-            { id: "ingreso", label: "Ingresar Stock", icon: ArrowDownLeft },
-            { id: "historial", label: "Historial", icon: History },
-            { id: "empleados", label: "Trabajadores", icon: Users }
-          ].map((item) => {
+      {/* Navegación por pestañas (SOLO ESCRITORIO / TABLET: hidden md:block) */}
+      <div className="hidden md:block bg-[#F8FAFC] border-b border-[#18181B]/15 sticky top-16 z-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 py-2">
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
               <button
                 key={item.id}
-                onClick={() => setTab(item.id)}
+                onClick={() => cambiarTab(item.id)}
                 className={`flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
                   active
                     ? "bg-[#064E3B] text-[#F8FAFC]"
@@ -489,7 +558,7 @@ export default function App() {
       </div>
 
       {/* Contenido Principal */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 flex-1">
         {loading ? (
           <div className="py-20 text-center text-xs font-semibold text-[#18181B]/70">
             Sincronizando base de datos de EPPControl...
@@ -498,8 +567,8 @@ export default function App() {
           <>
             {/* ==================== VISTA 1: INVENTARIO ==================== */}
             {tab === "inventario" && (
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-4 sm:space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                   <div className="p-4 rounded-lg border border-[#18181B]/15 bg-[#F8FAFC]">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#18181B]/60">
                       Total Variantes (Prenda/Talle)
@@ -558,21 +627,21 @@ export default function App() {
 
                 {/* Barra de Filtros Secundaria */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-                  <div className="relative lg:col-span-2">
-                    <Search className="w-4 h-4 absolute left-3 top-2 text-[#18181B]/50" />
+                  <div className="relative sm:col-span-2 lg:col-span-2">
+                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#18181B]/50" />
                     <input
                       type="text"
                       placeholder="Buscar por código, prenda o talle..."
                       value={busqueda}
                       onChange={(e) => setBusqueda(e.target.value)}
-                      className="w-full pl-9 pr-3 py-1.5 text-xs font-medium rounded border border-[#18181B]/25 bg-[#F8FAFC] focus:outline-none focus:border-[#064E3B]"
+                      className="w-full pl-9 pr-3 py-2 text-xs font-medium rounded border border-[#18181B]/25 bg-[#F8FAFC] focus:outline-none focus:border-[#064E3B]"
                     />
                   </div>
 
                   <select
                     value={filtroTalle}
                     onChange={(e) => setFiltroTalle(e.target.value)}
-                    className="px-3 py-1.5 text-xs font-semibold rounded border border-[#18181B]/25 bg-[#F8FAFC]"
+                    className="px-3 py-2 text-xs font-semibold rounded border border-[#18181B]/25 bg-[#F8FAFC]"
                   >
                     <option value="Todos">Talle: Todos</option>
                     {tallesDisponibles
@@ -587,7 +656,7 @@ export default function App() {
                   <select
                     value={filtroEstado}
                     onChange={(e) => setFiltroEstado(e.target.value)}
-                    className="px-3 py-1.5 text-xs font-semibold rounded border border-[#18181B]/25 bg-[#F8FAFC]"
+                    className="px-3 py-2 text-xs font-semibold rounded border border-[#18181B]/25 bg-[#F8FAFC]"
                   >
                     <option value="Todos">Estado: Todos</option>
                     <option value="ALERTAS">Solo Críticos (Reponer / Sin Stock)</option>
@@ -610,7 +679,7 @@ export default function App() {
                         }
                       })
                     }
-                    className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-[#064E3B] text-[#F8FAFC] text-xs font-semibold hover:opacity-95 cursor-pointer"
+                    className="sm:col-span-2 lg:col-span-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded bg-[#064E3B] text-[#F8FAFC] text-xs font-semibold hover:opacity-95 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> Nuevo Ítem
                   </button>
@@ -618,7 +687,7 @@ export default function App() {
 
                 {/* Tabla Inventario */}
                 <div className="overflow-x-auto rounded-lg border border-[#18181B]/20">
-                  <table className="w-full text-left border-collapse">
+                  <table className="w-full text-left border-collapse min-w-[640px]">
                     <thead>
                       <tr className="bg-[#18181B] text-[#F8FAFC] text-[11px] uppercase tracking-wider">
                         <th className="py-3 px-4 font-semibold">Código</th>
@@ -649,7 +718,7 @@ export default function App() {
                                   : "hover:bg-[#18181B]/[0.03] transition"
                               }
                             >
-                              <td className="py-2.5 px-4 font-bold">{item.id_item}</td>
+                              <td className="py-2.5 px-4 font-bold whitespace-nowrap">{item.id_item}</td>
                               <td className="py-2.5 px-4">{item.descripcion}</td>
                               <td className="py-2.5 px-4">
                                 <span
@@ -666,7 +735,7 @@ export default function App() {
                               <td className="py-2.5 px-4 text-right opacity-80">
                                 {item.stock_minimo}
                               </td>
-                              <td className="py-2.5 px-4 text-center">
+                              <td className="py-2.5 px-4 text-center whitespace-nowrap">
                                 {esCritico ? (
                                   <span className="inline-block px-2.5 py-0.5 rounded bg-red-700 text-[#F8FAFC] text-[10px] font-bold tracking-wide">
                                     {item.estado_stock}
@@ -677,7 +746,7 @@ export default function App() {
                                   </span>
                                 )}
                               </td>
-                              <td className="py-2.5 px-4 text-center">
+                              <td className="py-2.5 px-4 text-center whitespace-nowrap">
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     onClick={() =>
@@ -710,19 +779,17 @@ export default function App() {
             {/* ==================== VISTA 2: REGISTRAR ENTREGA MÚLTIPLE ==================== */}
             {tab === "entrega" && (
               <form onSubmit={handleEntregaMultiple} className="space-y-4 text-xs">
-                <div className="flex items-center justify-between border-b border-[#18181B]/15 pb-3">
-                  <div>
-                    <h2 className="text-base font-bold">Nueva Entrega a Trabajador</h2>
-                    <p className="text-[11px] opacity-70">
-                      Haz clic en una o varias prendas de la izquierda para agregarlas al paquete de entrega.
-                    </p>
-                  </div>
+                <div className="border-b border-[#18181B]/15 pb-3">
+                  <h2 className="text-base font-bold">Nueva Entrega a Trabajador</h2>
+                  <p className="text-[11px] opacity-70">
+                    Toca una o varias prendas para agregarlas al paquete de entrega y selecciona el trabajador.
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Columna Izquierda: Catálogo filtrable para agregar múltiples ítems */}
-                  <div className="lg:col-span-7 space-y-3 p-4 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+                  {/* Columna Izquierda: Catálogo filtrable */}
+                  <div className="lg:col-span-7 space-y-3 p-3.5 sm:p-4 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                       <label className="font-bold text-xs uppercase tracking-wider">
                         1. Agregar Prendas al Paquete
                       </label>
@@ -738,7 +805,7 @@ export default function App() {
                           type="button"
                           key={cat}
                           onClick={() => setEntCatFiltro(cat)}
-                          className={`px-3 py-1.5 rounded text-xs font-semibold border cursor-pointer transition ${
+                          className={`px-2.5 sm:px-3 py-1.5 rounded text-xs font-semibold border cursor-pointer transition ${
                             entCatFiltro === cat
                               ? "bg-[#18181B] text-[#F8FAFC] border-[#18181B]"
                               : "bg-[#F8FAFC] text-[#18181B] border-[#18181B]/20 hover:border-[#18181B]"
@@ -762,7 +829,7 @@ export default function App() {
                     </div>
 
                     {/* Lista seleccionable múltiple */}
-                    <div className="max-h-[480px] overflow-y-auto rounded border border-[#18181B]/20 bg-[#F8FAFC] divide-y divide-[#18181B]/10">
+                    <div className="max-h-80 sm:max-h-[480px] overflow-y-auto rounded border border-[#18181B]/20 bg-[#F8FAFC] divide-y divide-[#18181B]/10">
                       {itemsParaEntrega.length === 0 ? (
                         <p className="p-6 text-center opacity-60">Sin coincidencias.</p>
                       ) : (
@@ -773,7 +840,7 @@ export default function App() {
                             <div
                               key={item.id_item}
                               onClick={() => !sinStock && agregarAlCarrito(item)}
-                              className={`px-4 py-2.5 flex items-center justify-between transition ${
+                              className={`px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 transition ${
                                 sinStock
                                   ? "opacity-45 cursor-not-allowed bg-red-50"
                                   : enCarrito
@@ -781,22 +848,22 @@ export default function App() {
                                   : "hover:bg-[#18181B]/5 cursor-pointer"
                               }`}
                             >
-                              <div className="flex items-center gap-3">
-                                <span className="font-bold w-20">{item.id_item}</span>
-                                <span>{item.descripcion}</span>
-                                <span className="px-2 py-0.5 rounded text-[11px] font-bold border border-[#18181B]/25">
+                              <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 min-w-0">
+                                <span className="font-bold sm:w-20 shrink-0">{item.id_item}</span>
+                                <span className="truncate">{item.descripcion}</span>
+                                <span className="px-2 py-0.5 rounded text-[11px] font-bold border border-[#18181B]/25 shrink-0">
                                   Talle {item.talle}
                                 </span>
                               </div>
 
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5 shrink-0">
                                 {enCarrito && (
                                   <span className="px-2 py-0.5 rounded bg-[#064E3B] text-[#F8FAFC] text-[10px] font-bold">
-                                    +{enCarrito.cantidad} agregado
+                                    +{enCarrito.cantidad}
                                   </span>
                                 )}
                                 <span
-                                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded ${
+                                  className={`text-[11px] font-bold px-2 py-0.5 rounded ${
                                     sinStock ? "bg-red-700 text-white" : "bg-[#18181B]/10"
                                   }`}
                                 >
@@ -811,7 +878,7 @@ export default function App() {
                   </div>
 
                   {/* Columna Derecha: Filtro de Trabajador + Carrito de Prendas + Confirmar */}
-                  <div className="lg:col-span-5 space-y-4 p-5 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
+                  <div className="lg:col-span-5 space-y-4 p-4 sm:p-5 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
                     <label className="block font-bold text-xs uppercase tracking-wider">
                       2. Trabajador y Detalle del Paquete
                     </label>
@@ -830,7 +897,7 @@ export default function App() {
                         />
                       </div>
 
-                      <div className="max-h-32 overflow-y-auto rounded border border-[#18181B]/20 divide-y divide-[#18181B]/10">
+                      <div className="max-h-36 overflow-y-auto rounded border border-[#18181B]/20 divide-y divide-[#18181B]/10">
                         {empleadosParaEntrega.length === 0 ? (
                           <p className="p-2.5 text-center opacity-60">No se encontraron trabajadores.</p>
                         ) : (
@@ -840,15 +907,15 @@ export default function App() {
                               <div
                                 key={emp.id_empleado}
                                 onClick={() => setEmpId(emp.id_empleado)}
-                                className={`px-3 py-2 flex items-center justify-between cursor-pointer transition ${
+                                className={`px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition ${
                                   seleccionado
                                     ? "bg-[#064E3B] text-[#F8FAFC] font-bold"
                                     : "hover:bg-[#18181B]/5"
                                 }`}
                               >
-                                <span>{emp.nombre_apellido}</span>
+                                <span className="truncate">{emp.nombre_apellido}</span>
                                 <span
-                                  className={`text-[10px] px-2 py-0.5 rounded ${
+                                  className={`text-[10px] px-2 py-0.5 rounded shrink-0 ${
                                     seleccionado ? "bg-[#F8FAFC]/20" : "bg-[#18181B]/10"
                                   }`}
                                 >
@@ -863,7 +930,7 @@ export default function App() {
 
                     {/* Ficha de talles del trabajador elegido */}
                     {empleadoSeleccionado && (
-                      <div className="p-2.5 rounded bg-[#18181B]/5 border border-[#18181B]/15 flex justify-between text-[11px]">
+                      <div className="p-2.5 rounded bg-[#18181B]/5 border border-[#18181B]/15 flex flex-wrap justify-between gap-2 text-[11px]">
                         <span>
                           <strong>Superior:</strong> {empleadoSeleccionado.talle_superior || "-"}
                         </span>
@@ -896,7 +963,7 @@ export default function App() {
 
                       {carritoEntrega.length === 0 ? (
                         <div className="p-4 rounded border border-dashed border-[#18181B]/30 text-center opacity-60">
-                          Haz clic en las prendas de la izquierda para armar la entrega
+                          Toca las prendas de la lista para armar la entrega
                         </div>
                       ) : (
                         <div className="rounded border border-[#18181B]/20 divide-y divide-[#18181B]/10 max-h-48 overflow-y-auto">
@@ -918,7 +985,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => cambiarCantidadCarrito(c.id_item, -1)}
-                                    className="p-1 rounded border border-[#18181B]/25 hover:bg-[#18181B]/10 cursor-pointer"
+                                    className="p-1.5 rounded border border-[#18181B]/25 hover:bg-[#18181B]/10 cursor-pointer"
                                   >
                                     <Minus className="w-3 h-3" />
                                   </button>
@@ -926,14 +993,14 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => cambiarCantidadCarrito(c.id_item, 1)}
-                                    className="p-1 rounded border border-[#18181B]/25 hover:bg-[#18181B]/10 cursor-pointer"
+                                    className="p-1.5 rounded border border-[#18181B]/25 hover:bg-[#18181B]/10 cursor-pointer"
                                   >
                                     <Plus className="w-3 h-3" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => quitarDelCarrito(c.id_item)}
-                                    className="p-1 ml-1 rounded hover:bg-red-100 text-red-700 cursor-pointer"
+                                    className="p-1.5 ml-1 rounded hover:bg-red-100 text-red-700 cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -987,22 +1054,20 @@ export default function App() {
               </form>
             )}
 
-            {/* ==================== VISTA 3: INGRESO STOCK (ANCHO COMPLETO) ==================== */}
+            {/* ==================== VISTA 3: INGRESO STOCK ==================== */}
             {tab === "ingreso" && (
               <form onSubmit={handleIngreso} className="space-y-4 text-xs">
-                <div className="flex items-center justify-between border-b border-[#18181B]/15 pb-3">
-                  <div>
-                    <h2 className="text-base font-bold">Registrar Ingreso de Mercadería</h2>
-                    <p className="text-[11px] opacity-70">
-                      Filtra y elige la prenda en la lista de la izquierda; luego carga la cantidad y el remito a la derecha.
-                    </p>
-                  </div>
+                <div className="border-b border-[#18181B]/15 pb-3">
+                  <h2 className="text-base font-bold">Registrar Ingreso de Mercadería</h2>
+                  <p className="text-[11px] opacity-70">
+                    Filtra y elige la prenda; luego carga la cantidad y el remito para sumar al stock.
+                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
                   {/* Columna Izquierda */}
-                  <div className="lg:col-span-7 space-y-3 p-4 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="lg:col-span-7 space-y-3 p-3.5 sm:p-4 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                       <label className="font-bold text-xs uppercase tracking-wider">
                         1. Seleccionar Prenda y Talle
                       </label>
@@ -1017,7 +1082,7 @@ export default function App() {
                           type="button"
                           key={cat}
                           onClick={() => setIngCatFiltro(cat)}
-                          className={`px-3 py-1.5 rounded text-xs font-semibold border cursor-pointer transition ${
+                          className={`px-2.5 sm:px-3 py-1.5 rounded text-xs font-semibold border cursor-pointer transition ${
                             ingCatFiltro === cat
                               ? "bg-[#18181B] text-[#F8FAFC] border-[#18181B]"
                               : "bg-[#F8FAFC] text-[#18181B] border-[#18181B]/20 hover:border-[#18181B]"
@@ -1039,7 +1104,7 @@ export default function App() {
                       />
                     </div>
 
-                    <div className="max-h-[420px] overflow-y-auto rounded border border-[#18181B]/20 bg-[#F8FAFC] divide-y divide-[#18181B]/10">
+                    <div className="max-h-80 sm:max-h-[420px] overflow-y-auto rounded border border-[#18181B]/20 bg-[#F8FAFC] divide-y divide-[#18181B]/10">
                       {itemsParaIngreso.length === 0 ? (
                         <p className="p-6 text-center opacity-60">Sin coincidencias.</p>
                       ) : (
@@ -1050,7 +1115,7 @@ export default function App() {
                             <div
                               key={item.id_item}
                               onClick={() => setIngItemId(item.id_item)}
-                              className={`px-4 py-2.5 flex items-center justify-between cursor-pointer transition ${
+                              className={`px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition ${
                                 seleccionado
                                   ? "bg-[#064E3B] text-[#F8FAFC]"
                                   : esCritico
@@ -1058,11 +1123,11 @@ export default function App() {
                                   : "hover:bg-[#18181B]/5"
                               }`}
                             >
-                              <div className="flex items-center gap-3">
-                                <span className="font-bold w-20">{item.id_item}</span>
-                                <span>{item.descripcion}</span>
+                              <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 min-w-0">
+                                <span className="font-bold sm:w-20 shrink-0">{item.id_item}</span>
+                                <span className="truncate">{item.descripcion}</span>
                                 <span
-                                  className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                                  className={`px-2 py-0.5 rounded text-[11px] font-bold border shrink-0 ${
                                     seleccionado
                                       ? "border-[#F8FAFC]/40"
                                       : esCritico
@@ -1074,7 +1139,7 @@ export default function App() {
                                 </span>
                               </div>
                               <span
-                                className={`text-[11px] font-bold px-2.5 py-0.5 rounded ${
+                                className={`text-[11px] font-bold px-2 py-0.5 rounded shrink-0 ${
                                   seleccionado
                                     ? "bg-[#F8FAFC] text-[#064E3B]"
                                     : esCritico
@@ -1092,23 +1157,23 @@ export default function App() {
                   </div>
 
                   {/* Columna Derecha */}
-                  <div className="lg:col-span-5 space-y-4 p-5 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
+                  <div className="lg:col-span-5 space-y-4 p-4 sm:p-5 rounded-lg border border-[#18181B]/20 bg-[#F8FAFC]">
                     <label className="block font-bold text-xs uppercase tracking-wider">
                       2. Detalle del Ingreso
                     </label>
 
                     {ingItemSeleccionado ? (
-                      <div className="p-3 rounded bg-[#064E3B]/10 border border-[#064E3B]/30 flex items-center justify-between">
-                        <div>
+                      <div className="p-3 rounded bg-[#064E3B]/10 border border-[#064E3B]/30 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
                           <p className="text-[10px] uppercase font-bold text-[#064E3B]">
                             Ítem a reponer
                           </p>
-                          <p className="font-bold text-xs mt-0.5">
+                          <p className="font-bold text-xs mt-0.5 truncate">
                             [{ingItemSeleccionado.id_item}] {ingItemSeleccionado.descripcion} — Talle{" "}
                             {ingItemSeleccionado.talle}
                           </p>
                         </div>
-                        <span className="text-xs font-bold px-2 py-1 rounded bg-[#064E3B] text-[#F8FAFC]">
+                        <span className="text-xs font-bold px-2 py-1 rounded bg-[#064E3B] text-[#F8FAFC] shrink-0">
                           Actual: {ingItemSeleccionado.stock_actual}
                         </span>
                       </div>
@@ -1160,7 +1225,7 @@ export default function App() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setSubTabHistorial("entregas")}
-                      className={`px-3 py-1.5 rounded text-xs font-semibold border cursor-pointer ${
+                      className={`flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded text-xs font-semibold border cursor-pointer ${
                         subTabHistorial === "entregas"
                           ? "bg-[#18181B] text-[#F8FAFC] border-[#18181B]"
                           : "border-[#18181B]/20"
@@ -1170,7 +1235,7 @@ export default function App() {
                     </button>
                     <button
                       onClick={() => setSubTabHistorial("ingresos")}
-                      className={`px-3 py-1.5 rounded text-xs font-semibold border cursor-pointer ${
+                      className={`flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded text-xs font-semibold border cursor-pointer ${
                         subTabHistorial === "ingresos"
                           ? "bg-[#18181B] text-[#F8FAFC] border-[#18181B]"
                           : "border-[#18181B]/20"
@@ -1182,13 +1247,13 @@ export default function App() {
 
                   {subTabHistorial === "entregas" && (
                     <div className="relative w-full sm:w-72">
-                      <Search className="w-4 h-4 absolute left-3 top-2 text-[#18181B]/50" />
+                      <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#18181B]/50" />
                       <input
                         type="text"
                         placeholder="Filtrar por trabajador o prenda..."
                         value={filtroHistorial}
                         onChange={(e) => setFiltroHistorial(e.target.value)}
-                        className="w-full pl-9 pr-3 py-1.5 text-xs font-medium rounded border border-[#18181B]/25 bg-[#F8FAFC]"
+                        className="w-full pl-9 pr-3 py-2 sm:py-1.5 text-xs font-medium rounded border border-[#18181B]/25 bg-[#F8FAFC]"
                       />
                     </div>
                   )}
@@ -1196,7 +1261,7 @@ export default function App() {
 
                 {subTabHistorial === "entregas" ? (
                   <div className="overflow-x-auto rounded-lg border border-[#18181B]/20">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full text-left border-collapse min-w-[640px]">
                       <thead>
                         <tr className="bg-[#18181B] text-[#F8FAFC] text-[11px] uppercase tracking-wider">
                           <th className="py-3 px-4 font-semibold">Fecha</th>
@@ -1224,7 +1289,7 @@ export default function App() {
                               </td>
                               <td className="py-2.5 px-4 text-right font-bold">{ent.cantidad}</td>
                               <td className="py-2.5 px-4 opacity-80">{ent.motivo}</td>
-                              <td className="py-2.5 px-4 text-center">
+                              <td className="py-2.5 px-4 text-center whitespace-nowrap">
                                 <div className="inline-flex items-center gap-2">
                                   <button
                                     onClick={() => setModalEntrega({ ...ent })}
@@ -1250,7 +1315,7 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-lg border border-[#18181B]/20">
-                    <table className="w-full text-left border-collapse">
+                    <table className="w-full text-left border-collapse min-w-[560px]">
                       <thead>
                         <tr className="bg-[#18181B] text-[#F8FAFC] text-[11px] uppercase tracking-wider">
                           <th className="py-3 px-4 font-semibold">Fecha</th>
@@ -1275,7 +1340,7 @@ export default function App() {
                                 +{ing.cantidad}
                               </td>
                               <td className="py-2.5 px-4 opacity-80">{ing.proveedor_remito || "-"}</td>
-                              <td className="py-2.5 px-4 text-center">
+                              <td className="py-2.5 px-4 text-center whitespace-nowrap">
                                 <button
                                   onClick={() => handleEliminarIngreso(ing.id_ingreso)}
                                   className="p-1.5 rounded hover:bg-[#18181B]/10 cursor-pointer"
@@ -1297,15 +1362,15 @@ export default function App() {
             {tab === "empleados" && (
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="relative w-64">
-                      <Search className="w-4 h-4 absolute left-3 top-2 text-[#18181B]/50" />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#18181B]/50" />
                       <input
                         type="text"
                         placeholder="Buscar nombre, legajo o sector..."
                         value={busquedaEmp}
                         onChange={(e) => setBusquedaEmp(e.target.value)}
-                        className="w-full pl-9 pr-3 py-1.5 text-xs font-medium rounded border border-[#18181B]/25 bg-[#F8FAFC]"
+                        className="w-full pl-9 pr-3 py-2 sm:py-1.5 text-xs font-medium rounded border border-[#18181B]/25 bg-[#F8FAFC]"
                       />
                     </div>
                     <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
@@ -1332,14 +1397,14 @@ export default function App() {
                         }
                       })
                     }
-                    className="flex items-center gap-1.5 px-4 py-2 rounded bg-[#064E3B] text-[#F8FAFC] text-xs font-semibold hover:opacity-95 cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 px-4 py-2 rounded bg-[#064E3B] text-[#F8FAFC] text-xs font-semibold hover:opacity-95 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" /> Nuevo Trabajador
                   </button>
                 </div>
 
                 <div className="overflow-x-auto rounded-lg border border-[#18181B]/20">
-                  <table className="w-full text-left border-collapse">
+                  <table className="w-full text-left border-collapse min-w-[700px]">
                     <thead>
                       <tr className="bg-[#18181B] text-[#F8FAFC] text-[11px] uppercase tracking-wider">
                         <th className="py-3 px-4 font-semibold">Legajo / ID</th>
@@ -1355,13 +1420,13 @@ export default function App() {
                     <tbody className="divide-y divide-[#18181B]/10 text-xs font-medium">
                       {empleadosFiltrados.map((emp) => (
                         <tr key={emp.id_empleado} className="hover:bg-[#18181B]/[0.03]">
-                          <td className="py-2.5 px-4 font-bold">{emp.id_empleado}</td>
+                          <td className="py-2.5 px-4 font-bold whitespace-nowrap">{emp.id_empleado}</td>
                           <td className="py-2.5 px-4 font-bold">{emp.nombre_apellido}</td>
                           <td className="py-2.5 px-4">{emp.sector}</td>
                           <td className="py-2.5 px-4 text-center">{emp.talle_superior || "-"}</td>
                           <td className="py-2.5 px-4 text-center">{emp.talle_inferior || "-"}</td>
                           <td className="py-2.5 px-4 text-center">{emp.talle_calzado || "-"}</td>
-                          <td className="py-2.5 px-4 text-center">
+                          <td className="py-2.5 px-4 text-center whitespace-nowrap">
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 emp.estado === "Activo"
@@ -1372,7 +1437,7 @@ export default function App() {
                               {emp.estado}
                             </span>
                           </td>
-                          <td className="py-2.5 px-4 text-center">
+                          <td className="py-2.5 px-4 text-center whitespace-nowrap">
                             <div className="inline-flex items-center gap-2">
                               <button
                                 onClick={() => setModalEmpleado({ modo: "editar", data: { ...emp } })}
@@ -1407,21 +1472,21 @@ export default function App() {
 
       {/* ==================== MODAL: CREAR / EDITAR ÍTEM INVENTARIO ==================== */}
       {modalItem && (
-        <div className="fixed inset-0 bg-[#18181B]/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-[#F8FAFC] border border-[#18181B] rounded-lg max-w-md w-full p-6">
+        <div className="fixed inset-0 bg-[#18181B]/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#F8FAFC] border border-[#18181B] rounded-lg max-w-md w-full p-5 sm:p-6 my-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-bold text-sm">
                 {modalItem.modo === "crear"
                   ? "Nuevo Ítem en Catálogo"
                   : `Editar Ítem (${modalItem.data.id_item})`}
               </h3>
-              <button onClick={() => setModalItem(null)} className="cursor-pointer">
+              <button onClick={() => setModalItem(null)} className="cursor-pointer p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleGuardarItem} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-semibold mb-1">Código Único</label>
                   <input
@@ -1534,13 +1599,13 @@ export default function App() {
 
       {/* ==================== MODAL: CREAR / EDITAR EMPLEADO ==================== */}
       {modalEmpleado && (
-        <div className="fixed inset-0 bg-[#18181B]/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-[#F8FAFC] border border-[#18181B] rounded-lg max-w-md w-full p-6">
+        <div className="fixed inset-0 bg-[#18181B]/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#F8FAFC] border border-[#18181B] rounded-lg max-w-md w-full p-5 sm:p-6 my-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-bold text-sm">
                 {modalEmpleado.modo === "crear" ? "Nuevo Trabajador" : "Editar Trabajador"}
               </h3>
-              <button onClick={() => setModalEmpleado(null)} className="cursor-pointer">
+              <button onClick={() => setModalEmpleado(null)} className="cursor-pointer p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1666,11 +1731,11 @@ export default function App() {
 
       {/* ==================== MODAL: EDITAR ENTREGA ==================== */}
       {modalEntrega && (
-        <div className="fixed inset-0 bg-[#18181B]/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-[#F8FAFC] border border-[#18181B] rounded-lg max-w-md w-full p-6">
+        <div className="fixed inset-0 bg-[#18181B]/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#F8FAFC] border border-[#18181B] rounded-lg max-w-md w-full p-5 sm:p-6 my-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="font-bold text-sm">Editar Entrega ({modalEntrega.id_entrega})</h3>
-              <button onClick={() => setModalEntrega(null)} className="cursor-pointer">
+              <button onClick={() => setModalEntrega(null)} className="cursor-pointer p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1691,7 +1756,7 @@ export default function App() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-semibold mb-1">Cantidad</label>
                   <input
